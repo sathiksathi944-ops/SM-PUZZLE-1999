@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Fruit Puzzle Master</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;600;700&display=swap');
+:root{
+  --bg:#0a0a12;--surface:#12121f;--card:#161628;--border:#252540;
+  --pink:#ff3cac;--purple:#7b2fff;--cyan:#00d4ff;--green:#00f5a0;
+  --yellow:#ffd60a;--text:#e8e8ff;--muted:#5555aa;
+  --tabH:58px;--topH:52px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:'Inter',sans-serif;color:var(--text);touch-action:none;}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:480px;margin:0 auto;}
+
+/* TOP BAR */
+.topbar{height:var(--topH);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--border);}
+.topbar .title{font-family:'Orbitron',sans-serif;font-size:.85em;font-weight:900;background:linear-gradient(90deg,var(--pink),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:2px;}
+.topbar .lvlbadge{background:linear-gradient(135deg,var(--purple),var(--pink));padding:4px 12px;border-radius:20px;font-size:.7em;font-weight:700;letter-spacing:1px;}
+.topbar .hintbtn{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:.72em;cursor:pointer;color:var(--yellow);font-weight:700;}
+.topbar .sndbtn{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:.85em;cursor:pointer;margin-right:6px;}
+.topbar .sndbtn.off{opacity:.4;}
+
+/* TABS */
+.tabbar{height:var(--tabH);flex-shrink:0;order:99;display:flex;background:var(--surface);border-top:1px solid var(--border);}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;color:var(--muted);font-size:.6em;font-weight:700;letter-spacing:.5px;text-transform:uppercase;transition:color .2s;}
+.tab .ico{font-size:1.6em;transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
+.tab.on{color:var(--pink);}
+.tab.on .ico{transform:scale(1.2);}
+
+/* PAGES */
+.pages{flex:1;overflow:hidden;position:relative;}
+.page{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;}
+.page.on{display:flex;}
+
+/* PLAY PAGE */
+#pgPlay{padding:7px 10px;gap:5px;}
+
+/* Stats */
+.stats{display:flex;gap:5px;flex-shrink:0;}
+.sc{flex:1;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:5px 3px;text-align:center;}
+.sc .sv{font-family:'Orbitron',sans-serif;font-size:.9em;font-weight:700;background:linear-gradient(135deg,var(--pink),var(--yellow));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.sc .sl{font-size:.5em;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:1px;}
+
+/* Timer */
+.timerrow{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px 12px;flex-shrink:0;}
+.titem{display:flex;flex-direction:column;gap:1px;}
+.tlbl{font-size:.52em;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+.tval{font-family:'Orbitron',sans-serif;font-size:.95em;font-weight:700;color:var(--cyan);}
+.ttarget{background:linear-gradient(135deg,var(--purple),var(--pink));border-radius:8px;padding:4px 10px;font-size:.6em;font-weight:700;text-align:center;line-height:1.4;}
+
+/* Message */
+#msg{min-height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.72em;font-weight:700;flex-shrink:0;transition:all .2s;}
+#msg.ok{background:rgba(0,245,160,.1);border:1px solid var(--green);color:var(--green);animation:pop .3s ease;}
+#msg.err{background:rgba(255,60,172,.1);border:1px solid var(--pink);color:var(--pink);animation:shk .35s ease;}
+@keyframes pop{0%{transform:scale(.9);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes shk{0%,100%{transform:translateX(0)}30%{transform:translateX(-6px)}70%{transform:translateX(6px)}}
+
+.slabel{font-size:.52em;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;flex-shrink:0;padding-left:2px;}
+.div{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);flex-shrink:0;}
+
+/* ═══════════════════════════════════
+   PUZZLE GRIDS — SVG PIECES & SLOTS
+═══════════════════════════════════ */
+.puzzle-area{
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+  gap:6px;flex:1;min-height:0;position:relative;
+  transition:gap .5s cubic-bezier(.34,1.56,.64,1);
+}
+.puzzle-area.slots-grid{
+  margin-bottom:0;padding:8px;border-radius:18px;gap:0;
+  border:3px solid var(--border);background:var(--surface);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);
+  transition:border-color .4s ease,box-shadow .4s ease;
+}
+.puzzle-area.joined{gap:0;}
+.puzzle-area.joined.slots-grid{
+  border-color:var(--green);
+  box-shadow:0 0 22px rgba(0,245,160,.45),inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.puzzle-area.joined .pz-wrap svg{filter:drop-shadow(0 0 16px rgba(0,245,160,.6));}
+
+/* Sparkle sweep that plays once when the 4 pieces lock together into one shape */
+.join-flash{
+  position:absolute;inset:-12%;pointer-events:none;border-radius:18px;z-index:5;
+  background:linear-gradient(120deg,transparent 35%,rgba(255,255,255,.6) 50%,transparent 65%);
+  background-size:280% 280%;background-position:-90% -90%;
+  animation:joinSweep .9s ease-out forwards;
+}
+@keyframes joinSweep{
+  0%{background-position:-90% -90%;opacity:0;}
+  12%{opacity:1;}
+  100%{background-position:130% 130%;opacity:0;}
+}
+
+/* SVG wrapper for each piece/slot */
+.pz-wrap{
+  position:relative;flex:1;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* The SVG itself fills the wrapper */
+.pz-wrap svg{
+  width:100%;height:100%;
+  overflow:visible;
+  filter:drop-shadow(0 4px 12px rgba(255,60,172,.25));
+  transition:filter .2s;
+}
+.pz-wrap.dragging svg{filter:drop-shadow(0 0 0 transparent);opacity:.25;}
+.pz-wrap.placed svg{opacity:.15;pointer-events:none;}
+.pz-wrap.hover svg .slot-body{
+  fill:rgba(0,212,255,.12)!important;
+  stroke:var(--cyan)!important;
+}
+.pz-wrap.hover svg{filter:drop-shadow(0 0 10px rgba(0,212,255,.5));}
+.pz-wrap.filled svg .slot-body{
+  fill:rgba(120,47,255,.25)!important;
+  stroke:var(--green)!important;
+  stroke-width:2.5!important;
+}
+/* A single correct drop keeps the default shadow — the green "joint" glow
+   only appears once all 4 pieces lock together (see .puzzle-area.joined) */
+
+/* content inside SVG piece (foreignObject) */
+.pz-inner{
+  width:100%;height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;pointer-events:none;
+}
+.pz-icon{font-size:1.7em;line-height:1;}
+.pz-label{font-size:.6em;font-weight:700;color:var(--text);text-align:center;padding:0 6px;line-height:1.2;}
+.pz-num{font-size:.5em;color:var(--muted);font-weight:700;letter-spacing:.5px;}
+.pz-lock{font-size:.9em;position:absolute;top:18%;right:14%;opacity:0;transform:scale(0);transition:all .4s cubic-bezier(.68,-.55,.265,1.55);}
+.pz-wrap.filled .pz-lock{opacity:1;transform:scale(1);}
+.pz-empty{font-size:1.3em;opacity:.2;}
+
+/* Actions */
+.actions{display:flex;gap:8px;flex-shrink:0;}
+.actions button{flex:1;padding:10px 8px;border:none;border-radius:12px;font-size:.72em;font-weight:700;cursor:pointer;letter-spacing:.5px;text-transform:uppercase;transition:transform .15s;}
+.abtn-main{background:linear-gradient(135deg,var(--pink),var(--purple));color:#fff;}
+.abtn-main:active{transform:scale(.96);}
+.abtn-sec{background:var(--card);border:1px solid var(--border)!important;color:var(--muted);}
+.abtn-sec:active{background:var(--border);}
+
+/* MAP PAGE */
+#pgMap{overflow-y:auto;padding:12px;}
+#pgMap::-webkit-scrollbar{display:none;}
+.mapdots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 0 14px;}
+.pdot{width:40px;height:40px;border-radius:50%;background:var(--card);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.72em;font-weight:700;color:var(--muted);transition:all .3s;}
+.pdot.done{background:var(--green);border-color:var(--green);color:#000;}
+.pdot.cur{background:linear-gradient(135deg,var(--pink),var(--purple));border-color:var(--pink);color:#fff;transform:scale(1.2);box-shadow:0 0 14px rgba(255,60,172,.5);}
+.lvlcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;}
+.lvlcard .lrank{font-family:'Orbitron',sans-serif;font-size:1.1em;color:var(--muted);width:28px;text-align:center;}
+.lvlcard .linfo{flex:1;}
+.lvlcard .llbl{font-size:.62em;color:var(--muted);}
+.lvlcard .lval{font-size:.8em;font-weight:700;margin-top:2px;}
+.lvlcard .lstars{font-size:1em;}
+
+/* STATS PAGE */
+#pgStats{overflow-y:auto;padding:12px;}
+#pgStats::-webkit-scrollbar{display:none;}
+.statcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px;}
+.statcard .sico2{font-size:1.6em;width:36px;text-align:center;}
+.statcard .sinfo{flex:1;}
+.statcard .sn{font-size:.65em;color:var(--muted);}
+.statcard .sv2{font-family:'Orbitron',sans-serif;font-size:1em;color:var(--pink);font-weight:700;margin-top:3px;}
+
+/* MODAL */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);backdrop-filter:blur(10px);z-index:500;align-items:center;justify-content:center;padding:20px;}
+.overlay.on{display:flex;animation:fin .25s ease;}
+@keyframes fin{from{opacity:0}to{opacity:1}}
+.mcard{background:var(--card);border:1px solid var(--pink);border-radius:24px;padding:30px 24px;text-align:center;width:100%;max-width:340px;box-shadow:0 0 50px rgba(255,60,172,.25);animation:cpop .5s cubic-bezier(.68,-.55,.265,1.55);}
+@keyframes cpop{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+.mpicture{position:relative;width:118px;height:118px;margin:0 auto 8px;}
+.mpuzzle{
+  position:absolute;inset:0;
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+  gap:9px;
+  filter:drop-shadow(0 6px 16px rgba(0,0,0,.35));
+  transition:gap .5s cubic-bezier(.34,1.56,.64,1),opacity .4s ease;
+}
+.mpuzzle.joined{gap:0;filter:drop-shadow(0 0 18px rgba(0,245,160,.55));}
+.mpuzzle.fadeout{opacity:0;}
+.mpz-wrap{position:relative;}
+.mpz-wrap svg{
+  width:100%;height:100%;overflow:visible;
+  opacity:0;transform:scale(.45) rotate(10deg);
+  transition:opacity .4s ease,transform .4s cubic-bezier(.34,1.56,.64,1);
+}
+.mpz-wrap.show svg{opacity:1;transform:scale(1) rotate(0deg);}
+/* The clean single full-fruit picture revealed right after the pieces join */
+.mfull{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:4.2em;line-height:1;opacity:0;transform:scale(.6);
+  filter:drop-shadow(0 6px 16px rgba(0,0,0,.35));
+  transition:opacity .5s ease,transform .5s cubic-bezier(.34,1.56,.64,1);
+}
+.mfull.show{opacity:1;transform:scale(1);}
+.mscore{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s ease;}
+.mscore.show{opacity:1;transform:translateY(0);}
+.mcard h2{font-family:'Orbitron',sans-serif;font-size:1.2em;background:linear-gradient(90deg,var(--pink),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:4px;}
+.mstars{font-size:2em;letter-spacing:4px;margin:8px 0;}
+.mstat{font-size:.8em;color:var(--muted);margin:3px 0;}
+.mstat span{color:var(--text);font-weight:700;}
+.maward{background:linear-gradient(135deg,var(--purple),var(--pink));border-radius:12px;padding:8px 18px;font-weight:700;font-size:.8em;display:inline-block;margin:12px 0;animation:pulse 1.1s ease-in-out infinite;}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.mnext{width:100%;padding:13px;border:none;border-radius:13px;cursor:pointer;background:linear-gradient(135deg,var(--pink),var(--purple));color:#fff;font-family:'Orbitron',sans-serif;font-size:.82em;font-weight:700;letter-spacing:2px;transition:transform .15s;margin-top:6px;}
+.mnext:active{transform:scale(.97);}
+.cpiece{position:fixed;pointer-events:none;z-index:600;font-size:1.3em;}
+.pgh{font-size:.6em;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:10px;}
+
+/* Touch-drag clone shows the real fruit-quadrant artwork while dragging */
+.touch-clone{
+  position:fixed;pointer-events:none;z-index:999;
+  display:flex;align-items:center;justify-content:center;
+  opacity:.92;
+}
+.touch-clone svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 16px rgba(0,0,0,.45));}
+
+/* Marching piece clone — used for the automatic placement animation */
+.march-clone{
+  position:fixed;pointer-events:none;z-index:998;
+  display:flex;align-items:center;justify-content:center;
+  will-change:transform;
+}
+.march-clone svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 16px rgba(255,255,255,.55));}
+
+.actions button:disabled{opacity:.5;pointer-events:none;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="title">🍓 FPM</div>
+    <div class="lvlbadge" id="lvlBadge">LEVEL 1/50</div>
+    <div style="display:flex;align-items:center;">
+      <div class="sndbtn" id="sndBtn" onclick="G.toggleSound()">🔊</div>
+      <div class="hintbtn" onclick="G.hint()">💡 <span id="hintN">3</span></div>
+    </div>
+  </div>
+
+  <div class="pages">
+    <!-- PLAY -->
+    <div class="page on" id="pgPlay">
+      <div class="stats">
+        <div class="sc"><div class="sv" id="sLocked">0/4</div><div class="sl">🔒 Locked</div></div>
+        <div class="sc"><div class="sv" id="sStars">0</div><div class="sl">⭐ Stars</div></div>
+        <div class="sc"><div class="sv" id="sAwards">0</div><div class="sl">🏆 Awards</div></div>
+        <div class="sc"><div class="sv" id="sScore">0</div><div class="sl">🎯 Score</div></div>
+      </div>
+      <div class="timerrow">
+        <div class="titem"><div class="tlbl">Level</div><div class="tval" id="lvlT">00:00</div></div>
+        <div class="titem" style="text-align:center"><div class="tlbl">Total</div><div class="tval" id="totT">00:00</div></div>
+        <div class="ttarget" id="tgtChip">TARGET<br>—</div>
+      </div>
+      <div id="msg"></div>
+      <div class="slabel">— Drop Zone —</div>
+      <div class="puzzle-area slots-grid" id="slotsG"></div>
+      <div class="div"></div>
+      <div class="slabel">— Drag Fruits —</div>
+      <div class="puzzle-area" id="piecesG"></div>
+      <div class="actions">
+        <button class="abtn-main" onclick="G.complete()">✓ COMPLETE</button>
+        <button class="abtn-sec" onclick="G.reset()">↺ RESET</button>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div class="page" id="pgMap">
+      <div class="pgh">— Level Map —</div>
+      <div class="mapdots" id="mapDots"></div>
+      <div id="mapList"></div>
+    </div>
+
+    <!-- STATS -->
+    <div class="page" id="pgStats">
+      <div class="pgh">— Your Stats —</div>
+      <div id="statsList"></div>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab on" id="t-play" onclick="G.tab('play')"><div class="ico">⚡</div>PLAY</div>
+    <div class="tab" id="t-map" onclick="G.tab('map')"><div class="ico">🗺️</div>MAP</div>
+    <div class="tab" id="t-stats" onclick="G.tab('stats')"><div class="ico">📊</div>STATS</div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="mcard">
+    <div class="mpicture">
+      <div class="mpuzzle" id="mPuzzle">
+        <div class="mpz-wrap"></div><div class="mpz-wrap"></div>
+        <div class="mpz-wrap"></div><div class="mpz-wrap"></div>
+      </div>
+      <div class="mfull" id="mFull"></div>
+    </div>
+    <h2 id="mTitle">LEVEL COMPLETE!</h2>
+    <div class="mscore" id="mScore">
+      <div class="mstars" id="mStars">⭐⭐⭐</div>
+      <div class="mstat">Time: <span id="mTime">—</span></div>
+      <div class="mstat">Bonus: <span id="mBonus">+0</span></div>
+      <div class="maward" id="mAward">PERFECT!</div>
+    </div>
+    <button class="mnext" id="mBtn" onclick="G.next()">NEXT LEVEL →</button>
+  </div>
+</div>
+
+<script>
+// ─── JIGSAW SVG PATH GENERATOR ───────────────────────────────────────────────
+// Each of the 4 positions gets a different tab/notch combo so they interlock
+// tab = bump OUT, notch = indent IN
+// Positions: 0=TL, 1=TR, 2=BL, 3=BR
+// We use a viewBox of 0 0 100 100
+
+function puzzlePath(pos, W=100, H=100) {
+  // tab size
+  const T = 16, TR = 8; // tab height, tab radius approx
+  // Each piece has: top, right, bottom, left edges
+  // tab directions per position to make them interlock:
+  // pos 0 (TL): top=flat, left=flat, right=tab-out, bottom=tab-out
+  // pos 1 (TR): top=flat, right=flat, left=notch-in, bottom=tab-out  (left matches TL right)
+  // pos 2 (BL): bottom=flat, left=flat, top=notch-in, right=tab-out  (top matches TL bottom)
+  // pos 3 (BR): bottom=flat, right=flat, top=notch-in, left=notch-in (top matches TR bottom, left matches BL right)
+
+  const configs = [
+    {top:'flat', right:'out', bottom:'out', left:'flat'},   // TL
+    {top:'flat', right:'flat', bottom:'out', left:'in'},    // TR
+    {top:'in',   right:'out', bottom:'flat', left:'flat'},  // BL
+    {top:'in',   right:'flat', bottom:'flat', left:'in'},   // BR
+  ];
+
+  const c = configs[pos];
+
+  // Helper: draw an edge from p1 to p2 with a tab/notch in the middle
+  // dir: 'out'=tab protrudes outward, 'in'=notch goes inward, 'flat'=straight line
+  // For horizontal edges (top/bottom): outward = up for top (negative y), down for bottom
+  // For vertical edges (right/left): outward = right for right, left for left
+
+  function hEdge(x1, x2, y, dir, outDir) {
+    // outDir: -1=up, +1=down
+    const mx = (x1 + x2) / 2;
+    const tw = T * 0.7; // tab width
+    if (dir === 'flat') return `L ${x2} ${y}`;
+    const bump = T * outDir * (dir === 'out' ? 1 : -1);
+    // smooth bump using cubic bezier
+    return `L ${mx - tw} ${y} C ${mx - tw} ${y + bump * 0.5}, ${mx - tw * 0.3} ${y + bump}, ${mx} ${y + bump} C ${mx + tw * 0.3} ${y + bump}, ${mx + tw} ${y + bump * 0.5}, ${mx + tw} ${y} L ${x2} ${y}`;
+  }
+
+  function vEdge(y1, y2, x, dir, outDir) {
+    // outDir: -1=left, +1=right
+    const my = (y1 + y2) / 2;
+    const tw = T * 0.7;
+    if (dir === 'flat') return `L ${x} ${y2}`;
+    const bump = T * outDir * (dir === 'out' ? 1 : -1);
+    return `L ${x} ${my - tw} C ${x + bump * 0.5} ${my - tw}, ${x + bump} ${my - tw * 0.3}, ${x + bump} ${my} C ${x + bump} ${my + tw * 0.3}, ${x + bump * 0.5} ${my + tw}, ${x} ${my + tw} L ${x} ${y2}`;
+  }
+
+  // Build path: start TL corner, go clockwise: top→right→bottom←left↑
+  let d = `M 0 0`;
+  d += ' ' + hEdge(0, W, 0, c.top,    -1);   // top: L→R, out=upward(-1)
+  d += ' ' + vEdge(0, H, W, c.right,  +1);   // right: T→B, out=rightward(+1)
+  // bottom: R→L
+  const bmx = W/2;
+  if (c.bottom === 'flat') {
+    d += ` L 0 ${H}`;
+  } else {
+    const bump = T * (c.bottom === 'out' ? 1 : -1); // out=downward
+    const tw = T * 0.7;
+    d += ` L ${bmx + tw} ${H} C ${bmx + tw} ${H + bump * 0.5}, ${bmx + tw*0.3} ${H + bump}, ${bmx} ${H + bump} C ${bmx - tw*0.3} ${H + bump}, ${bmx - tw} ${H + bump * 0.5}, ${bmx - tw} ${H} L 0 ${H}`;
+  }
+  // left: B→T
+  const lmy = H/2;
+  if (c.left === 'flat') {
+    d += ` L 0 0`;
+  } else {
+    const bump = T * (c.left === 'out' ? -1 : 1); // out=leftward(-1)
+    const tw = T * 0.7;
+    d += ` L 0 ${lmy + tw} C ${0 + bump * 0.5} ${lmy + tw}, ${0 + bump} ${lmy + tw*0.3}, ${0 + bump} ${lmy} C ${0 + bump} ${lmy - tw*0.3}, ${0 + bump * 0.5} ${lmy - tw}, 0 ${lmy - tw} L 0 0`;
+  }
+  d += ' Z';
+  return d;
+}
+
+// ─── PIECE COLORS per position ───────────────────────────────────────────────
+const PIECE_FILLS = [
+  'linear-gradient(135deg,#ff3cac,#7b2fff)',   // 0 TL pink-purple
+  'linear-gradient(135deg,#7b2fff,#00d4ff)',   // 1 TR purple-cyan
+  'linear-gradient(135deg,#00d4ff,#00f5a0)',   // 2 BL cyan-green
+  'linear-gradient(135deg,#ffd60a,#ff3cac)',   // 3 BR yellow-pink
+];
+const PIECE_STROKE = ['#ff3cac','#7b2fff','#00d4ff','#ffd60a'];
+const SLOT_FILL = 'rgba(22,22,40,0.9)';
+const SLOT_STROKE = '#252540';
+
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const LVS=[
+  {fruit:'🍎',name:'RED APPLE',bg:'#ffd9d9',b:40},
+  {fruit:'🍎',name:'HONEYCRISP APPLE',bg:'#ffd9d9',b:43},
+  {fruit:'🍏',name:'GREEN APPLE',bg:'#eafbd0',b:46},
+  {fruit:'🍏',name:'GRANNY SMITH APPLE',bg:'#eafbd0',b:49},
+  {fruit:'🍐',name:'PEAR',bg:'#eef7d0',b:52},
+  {fruit:'🍐',name:'ASIAN PEAR',bg:'#eef7d0',b:55},
+  {fruit:'🍊',name:'ORANGE',bg:'#ffe0b3',b:58},
+  {fruit:'🍊',name:'CLEMENTINE',bg:'#ffe0b3',b:61},
+  {fruit:'🍋',name:'LEMON',bg:'#fff6b0',b:64},
+  {fruit:'🍋',name:'MEYER LEMON',bg:'#fff6b0',b:67},
+  {fruit:'🍌',name:'BANANA',bg:'#fff3b0',b:70},
+  {fruit:'🍌',name:'PLANTAIN',bg:'#fff3b0',b:73},
+  {fruit:'🍉',name:'WATERMELON',bg:'#d9f5a0',b:76},
+  {fruit:'🍉',name:'YELLOW WATERMELON',bg:'#d9f5a0',b:79},
+  {fruit:'🍇',name:'PURPLE GRAPES',bg:'#e3d1f4',b:82},
+  {fruit:'🍇',name:'GREEN GRAPES',bg:'#e3d1f4',b:85},
+  {fruit:'🍓',name:'STRAWBERRY',bg:'#ffd1dc',b:88},
+  {fruit:'🍓',name:'WILD STRAWBERRY',bg:'#ffd1dc',b:91},
+  {fruit:'🫐',name:'BLUEBERRY',bg:'#dbe6ff',b:94},
+  {fruit:'🫐',name:'BILBERRY',bg:'#dbe6ff',b:97},
+  {fruit:'🍈',name:'MELON',bg:'#eafad0',b:100},
+  {fruit:'🍈',name:'CANTALOUPE',bg:'#eafad0',b:103},
+  {fruit:'🍒',name:'CHERRY',bg:'#ffd6d6',b:106},
+  {fruit:'🍒',name:'SOUR CHERRY',bg:'#ffd6d6',b:109},
+  {fruit:'🍑',name:'PEACH',bg:'#ffe0cc',b:112},
+  {fruit:'🍑',name:'NECTARINE',bg:'#ffe0cc',b:115},
+  {fruit:'🥭',name:'MANGO',bg:'#ffe9a8',b:118},
+  {fruit:'🥭',name:'ATAULFO MANGO',bg:'#ffe9a8',b:121},
+  {fruit:'🍍',name:'PINEAPPLE',bg:'#fff2b0',b:124},
+  {fruit:'🍍',name:'BABY PINEAPPLE',bg:'#fff2b0',b:127},
+  {fruit:'🥥',name:'COCONUT',bg:'#f3ead8',b:130},
+  {fruit:'🥥',name:'YOUNG COCONUT',bg:'#f3ead8',b:133},
+  {fruit:'🥝',name:'KIWI',bg:'#dff5c8',b:136},
+  {fruit:'🥝',name:'GOLDEN KIWI',bg:'#dff5c8',b:139},
+  {fruit:'🍅',name:'TOMATO',bg:'#ffd9cf',b:142},
+  {fruit:'🍅',name:'CHERRY TOMATO',bg:'#ffd9cf',b:145},
+  {fruit:'🍆',name:'EGGPLANT',bg:'#e8d9f0',b:148},
+  {fruit:'🍆',name:'BABY EGGPLANT',bg:'#e8d9f0',b:151},
+  {fruit:'🥑',name:'AVOCADO',bg:'#e3f2cf',b:154},
+  {fruit:'🥑',name:'HASS AVOCADO',bg:'#e3f2cf',b:157},
+  {fruit:'🫒',name:'OLIVE',bg:'#e6edc8',b:160},
+  {fruit:'🫒',name:'GREEN OLIVE',bg:'#e6edc8',b:163},
+  {fruit:'🌶️',name:'RED CHILI',bg:'#ffdada',b:166},
+  {fruit:'🌶️',name:'GREEN CHILI',bg:'#ffdada',b:169},
+  {fruit:'🫑',name:'BELL PEPPER',bg:'#fff0c8',b:172},
+  {fruit:'🫑',name:'YELLOW BELL PEPPER',bg:'#fff0c8',b:175},
+  {fruit:'🌽',name:'SWEET CORN',bg:'#fff2b8',b:178},
+  {fruit:'🌽',name:'BABY CORN',bg:'#fff2b8',b:181},
+  {fruit:'🎃',name:'PUMPKIN',bg:'#ffe3b0',b:184},
+  {fruit:'🎃',name:'MINI PUMPKIN',bg:'#ffe3b0',b:220}
+];
+
+// ─── MAKE SVG: EMPTY DASHED SLOT PLACEHOLDER ─────────────────────────────────
+function makeSlotSVG(pos){
+  const path=puzzlePath(pos);
+  return `<svg viewBox="-18 -18 136 136" xmlns="http://www.w3.org/2000/svg">
+    <path class="slot-body" d="${path}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2"/>
+  </svg>`;
+}
+
+// ─── MAKE SVG: ONE QUADRANT OF THE SINGLE FRUIT IMAGE ────────────────────────
+// All 4 pieces of a level share the SAME fruit emoji rendered at a fixed big
+// size; each piece is just a clipped "window" onto a different quadrant of
+// it, so when the 4 quadrants are placed correctly they tile back together
+// into the one full picture — exactly like a real jigsaw photo puzzle.
+function makeFruitSVG(pos, fruit, bg){
+  const path=puzzlePath(pos);
+  const clipId=`c${pos}_${Math.random().toString(36).slice(2,6)}`;
+  const offX=(pos%2===1)?100:0;   // TR/BR sit in the right half of the image
+  const offY=(pos>=2)?100:0;      // BL/BR sit in the bottom half of the image
+  const left=18-offX, top=18-offY;
+  return `<svg viewBox="-18 -18 136 136" xmlns="http://www.w3.org/2000/svg">
+    <defs><clipPath id="${clipId}"><path d="${path}"/></clipPath></defs>
+    <path d="${path}" fill="${bg}" stroke="rgba(0,0,0,.18)" stroke-width="1.4"/>
+    <foreignObject x="-18" y="-18" width="136" height="136" clip-path="url(#${clipId})">
+      <div xmlns="http://www.w3.org/1999/xhtml" style="width:136px;height:136px;overflow:hidden;position:relative;background:${bg};">
+        <div style="position:absolute;left:${left}px;top:${top}px;width:200px;height:200px;display:flex;align-items:center;justify-content:center;font-size:172px;line-height:1;">${fruit}</div>
+      </div>
+    </foreignObject>
+  </svg>`;
+}
+
+// ─── SOUND ENGINE — tiny synthesized SFX, no external audio files needed ─────
+const Sound={
+  ctx:null,on:true,
+  ensure(){
+    if(!this.ctx){
+      try{this.ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){this.ctx=null;}
+    }
+    if(this.ctx && this.ctx.state==='suspended')this.ctx.resume();
+    return this.ctx;
+  },
+  tone(freq,dur,type='sine',vol=.18,delay=0,glideTo=null){
+    if(!this.on)return;
+    const ctx=this.ensure();if(!ctx)return;
+    const t0=ctx.currentTime+delay;
+    const osc=ctx.createOscillator();
+    const g=ctx.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(freq,t0);
+    if(glideTo)osc.frequency.exponentialRampToValueAtTime(glideTo,t0+dur);
+    g.gain.setValueAtTime(0,t0);
+    g.gain.linearRampToValueAtTime(vol,t0+.012);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    osc.connect(g);g.connect(ctx.destination);
+    osc.start(t0);osc.stop(t0+dur+.02);
+  },
+  pickup(){this.tone(520,.08,'triangle',.12);},
+  step(){this.tone(300,.07,'square',.07);this.tone(440,.05,'square',.05,.04);},
+  lock(){this.tone(660,.09,'sine',.16);this.tone(990,.16,'sine',.14,.08);},
+  merge(){
+    this.tone(440,.13,'sine',.13);
+    this.tone(660,.13,'sine',.13,.08);
+    this.tone(880,.17,'sine',.15,.16);
+    this.tone(1320,.24,'triangle',.13,.25);
+  },
+  err(){this.tone(180,.18,'sawtooth',.14,0,110);},
+  fanfare(perfect){
+    const notes=perfect?[523,659,784,1047]:[523,659,784];
+    notes.forEach((f,i)=>this.tone(f,.22,'triangle',.15,i*.13));
+  },
+  click(){this.tone(700,.05,'square',.06);}
+};
+
+// ─── SPEECH — announces level results in a female-sounding voice ────────────
+const Speech={
+  voice:null,ready:false,
+  init(){
+    if(!('speechSynthesis' in window))return;
+    const pick=()=>{
+      const vs=speechSynthesis.getVoices();
+      if(!vs.length)return;
+      this.voice = vs.find(v=>/female/i.test(v.name))
+        || vs.find(v=>/zira|samantha|victoria|susan|google us english|moira|tessa|karen/i.test(v.name))
+        || vs.find(v=>v.lang && v.lang.startsWith('en') && !/male/i.test(v.name))
+        || vs[0];
+      this.ready=true;
+    };
+    pick();
+    speechSynthesis.onvoiceschanged=pick;
+  },
+  say(text){
+    if(!Sound.on || !('speechSynthesis' in window))return;
+    try{
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text);
+      if(this.voice)u.voice=this.voice;
+      u.pitch=1.35;u.rate=1.02;u.volume=1;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+};
+Speech.init();
+
+// ─── GAME ─────────────────────────────────────────────────────────────────────
+const G={
+  lv:0,score:0,stars:0,awards:0,
+  locked:new Set(),hints:3,
+  t0:0,totalS:0,tLv:null,tTot:null,
+  drag:null,tpce:null,tclone:null,marching:false,
+  results:[],
+
+  init(){
+    this.lv=0;this.score=0;this.stars=0;this.awards=0;
+    this.totalS=0;this.hints=3;this.results=[];
+    this.load();
+  },
+
+  load(){
+    this.locked.clear();
+    this.marching=false;
+    this._finishS=null;
+    const d=LVS[this.lv];
+    document.getElementById('lvlBadge').textContent=`LEVEL ${this.lv+1}/${LVS.length}`;
+    document.getElementById('tgtChip').innerHTML=`TARGET<br>${d.b}s`;
+    document.getElementById('hintN').textContent=this.hints;
+    this.clrMsg();
+    this.startT();
+    this.mkSlots();
+    this.mkPieces();
+    this.updStats();
+    this.mkMap();
+    this.mkStats();
+  },
+
+  startT(){
+    this.t0=Date.now();
+    clearInterval(this.tLv);clearInterval(this.tTot);
+    this.tLv=setInterval(()=>{
+      const s=Math.floor((Date.now()-this.t0)/1000);
+      document.getElementById('lvlT').textContent=this.fmt(s);
+    },500);
+    this.tTot=setInterval(()=>{
+      const s=this.totalS+Math.floor((Date.now()-this.t0)/1000);
+      document.getElementById('totT').textContent=this.fmt(s);
+    },500);
+  },
+  fmt(s){return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`},
+
+  mkSlots(){
+    const c=document.getElementById('slotsG');c.innerHTML='';c.classList.remove('joined');
+    for(let i=0;i<4;i++){
+      const w=document.createElement('div');
+      w.className='pz-wrap';w.id=`sl${i}`;w.dataset.i=i;
+      w.innerHTML=makeSlotSVG(i);
+      w.innerHTML+=`<div class="pz-lock">🔒</div>`;
+      w.addEventListener('dragover',e=>{e.preventDefault();w.classList.add('hover');});
+      w.addEventListener('dragleave',()=>w.classList.remove('hover'));
+      w.addEventListener('drop',e=>this.drop(e,i));
+      c.appendChild(w);
+    }
+  },
+
+  mkPieces(){
+    const lv=LVS[this.lv];
+    const c=document.getElementById('piecesG');c.innerHTML='';
+    // 4 quadrants of the SAME fruit image, shuffled for display order
+    const pieces=[0,1,2,3].map(i=>({id:'p'+i,s:i}));
+    const sh=[...pieces].sort(()=>Math.random()-.5);
+    sh.forEach(p=>{
+      const w=document.createElement('div');
+      w.className='pz-wrap';w.id=`pc${p.id}`;
+      w.draggable=true;w.dataset.id=p.id;w.dataset.s=p.s;
+      // Use the piece's correct slot index so its shape AND image window
+      // match the quadrant it belongs to
+      w.innerHTML=makeFruitSVG(p.s, lv.fruit, lv.bg);
+      w.addEventListener('dragstart',e=>this.ds(e,p,w));
+      w.addEventListener('dragend',()=>w.classList.remove('dragging'));
+      w.addEventListener('touchstart',e=>this.ts(e,p,w),{passive:false});
+      w.addEventListener('touchmove',e=>this.tm(e),{passive:false});
+      w.addEventListener('touchend',e=>this.te(e));
+      c.appendChild(w);
+    });
+  },
+
+  ds(e,p,w){
+    if(this.locked.has(p.id)||this.marching){e.preventDefault();return;}
+    this.drag=p;
+    w.classList.add('dragging');
+    Sound.pickup();
+    // set drag image to blank
+    const blank=document.createElement('canvas');blank.width=1;blank.height=1;
+    document.body.appendChild(blank);
+    e.dataTransfer.setDragImage(blank,0,0);
+    setTimeout(()=>blank.remove(),0);
+  },
+  drop(e,i){
+    e.preventDefault();
+    document.querySelectorAll('.pz-wrap').forEach(s=>s.classList.remove('hover'));
+    if(!this.drag||this.marching){this.drag=null;return;}
+    if(this.drag.s===i)this.flyToSlot(this.drag,i);
+    else{this.msg('❌ Wrong slot! Try again.','err');Sound.err();}
+    this.drag=null;
+  },
+
+  ts(e,p,el){
+    if(this.locked.has(p.id)||this.marching)return;
+    e.preventDefault();
+    this.tpce=p;
+    const t=e.touches[0];
+    const r=el.getBoundingClientRect();
+    const lv=LVS[this.lv];
+    // create simple clone
+    const cl=document.createElement('div');
+    cl.className='touch-clone';
+    cl.style.width=r.width+'px';cl.style.height=r.height+'px';
+    cl.style.left=(t.clientX-r.width/2)+'px';
+    cl.style.top=(t.clientY-r.height/2)+'px';
+    cl.innerHTML=makeFruitSVG(p.s, lv.fruit, lv.bg);
+    document.body.appendChild(cl);this.tclone=cl;
+    el.classList.add('dragging');
+    Sound.pickup();
+  },
+  tm(e){
+    e.preventDefault();
+    if(!this.tclone)return;
+    const t=e.touches[0];
+    const w=parseFloat(this.tclone.style.width),h=parseFloat(this.tclone.style.height);
+    this.tclone.style.left=(t.clientX-w/2)+'px';
+    this.tclone.style.top=(t.clientY-h/2)+'px';
+    document.querySelectorAll('.pz-wrap[data-i]').forEach(s=>s.classList.remove('hover'));
+    const el=document.elementFromPoint(t.clientX,t.clientY);
+    el?.closest('[data-i]')?.classList.add('hover');
+  },
+  te(e){
+    if(!this.tclone||!this.tpce)return;
+    const t=e.changedTouches[0];
+    this.tclone.remove();this.tclone=null;
+    document.querySelectorAll('.pz-wrap').forEach(p=>p.classList.remove('dragging','hover'));
+    const el=document.elementFromPoint(t.clientX,t.clientY);
+    const sl=el?.closest('[data-i]');
+    if(sl && !this.marching){
+      const i=parseInt(sl.dataset.i);
+      if(this.tpce.s===i)this.flyToSlot(this.tpce,i);
+      else{this.msg('❌ Wrong slot! Try again.','err');Sound.err();}
+    }
+    this.tpce=null;
+  },
+
+  lock(p,i){
+    this.locked.add(p.id);
+    const lv=LVS[this.lv];
+    const pe=document.getElementById(`pc${p.id}`);
+    const sl=document.getElementById(`sl${i}`);
+    if(pe)pe.classList.add('placed');
+    // Replace slot SVG with the matching quadrant of the fruit image
+    sl.classList.add('filled');
+    sl.innerHTML=makeFruitSVG(i, lv.fruit, lv.bg);
+    sl.innerHTML+=`<div class="pz-lock">🔒</div>`;
+    Sound.lock();
+    this.updStats();
+    if(this.locked.size===4){
+      // Stop the clock and capture the time RIGHT NOW — at the moment all
+      // 4 pieces join — so the animation that follows doesn't pad the score.
+      clearInterval(this.tLv);clearInterval(this.tTot);
+      this._finishS=Math.floor((Date.now()-this.t0)/1000);
+      document.getElementById('lvlT').textContent=this.fmt(this._finishS);
+      document.getElementById('totT').textContent=this.fmt(this.totalS+this._finishS);
+      this.msg(`🧩 Puzzle complete — it's a ${lv.name.toLowerCase()}!`,'ok');
+      this.mergeShape();
+      setTimeout(()=>this.done(),600);
+    }else{
+      this.msg(`✨ Locked! ${this.locked.size}/4`,'ok');
+    }
+  },
+
+  // Closes the gap between the 4 slots so the interlocking tabs/notches of
+  // the single fruit image line up seamlessly, with a sparkle sweep + chime.
+  // The reconstructed picture itself stays on screen — that IS the reward.
+  mergeShape(){
+    const grid=document.getElementById('slotsG');
+    if(!grid)return;
+    grid.classList.add('joined');
+    Sound.merge();
+    const flash=document.createElement('div');
+    flash.className='join-flash';
+    grid.appendChild(flash);
+    setTimeout(()=>flash.remove(),900);
+  },
+
+  // Animates a piece "marching" from its current spot into its correct slot,
+  // then locks it in place — used whenever a piece is dropped on its match.
+  flyToSlot(p,i){
+    const pe=document.getElementById(`pc${p.id}`);
+    const sl=document.getElementById(`sl${i}`);
+    if(!pe||!sl||this.locked.has(p.id))return Promise.resolve();
+    return new Promise(resolve=>{
+      const pr=pe.getBoundingClientRect();
+      const sr=sl.getBoundingClientRect();
+      pe.classList.remove('dragging');
+      pe.style.visibility='hidden';
+
+      const clone=document.createElement('div');
+      clone.className='march-clone';
+      clone.style.width=pr.width+'px';
+      clone.style.height=pr.height+'px';
+      clone.style.left=pr.left+'px';
+      clone.style.top=pr.top+'px';
+      clone.innerHTML=makeFruitSVG(p.s, LVS[this.lv].fruit, LVS[this.lv].bg);
+      document.body.appendChild(clone);
+
+      const dx=(sr.left+sr.width/2)-(pr.left+pr.width/2);
+      const dy=(sr.top+sr.height/2)-(pr.top+pr.height/2);
+      const steps=8,kf=[];
+      for(let s=0;s<=steps;s++){
+        const t=s/steps;
+        const x=dx*t;
+        // marching bounce that settles as it nears the slot
+        const y=dy*t-Math.abs(Math.sin(t*Math.PI*4))*9*(1-t*0.6);
+        const rot=Math.sin(t*Math.PI*8)*5*(1-t);
+        const sc=1-0.1*Math.sin(t*Math.PI);
+        kf.push({transform:`translate(${x}px,${y}px) rotate(${rot}deg) scale(${sc})`});
+      }
+      const anim=clone.animate(kf,{duration:650,easing:'ease-in-out'});
+      for(let k=0;k<4;k++)setTimeout(()=>Sound.step(),k*150);
+      anim.onfinish=()=>{
+        clone.remove();
+        pe.style.visibility='';
+        this.lock(p,i);
+        resolve();
+      };
+    });
+  },
+
+  sleep(ms){return new Promise(r=>setTimeout(r,ms));},
+
+  done(){
+    clearInterval(this.tLv);clearInterval(this.tTot);
+    const s=(this._finishS!=null)?this._finishS:Math.floor((Date.now()-this.t0)/1000);
+    const lv=LVS[this.lv];
+    const b=lv.b;
+    let st=1,aw='⭐ Completed!',em='🎉';
+    if(s<=b*.7){st=3;aw='⭐⭐⭐ Perfect Time!';em='🏆';}
+    else if(s<=b){st=2;aw='⭐⭐ Great Job!';em='🌟';}
+    this.stars+=st;if(st===3)this.awards++;
+    const bon=Math.max(0,Math.round((b-s)*5));
+    this.score+=(100*st)+bon;
+    this.results[this.lv]={st,s,bon};
+    this.updStats();
+    let sh='';for(let i=0;i<3;i++)sh+=i<st?'⭐':'☆';
+    const mscore=document.getElementById('mScore');
+    if(mscore)mscore.classList.remove('show');
+    // 1) Mini puzzle pieces animate joining together (same effect as the
+    //    board), 2) then they fade into one clean full fruit picture,
+    //    3) then the name is spoken, 4) then the score details appear.
+    const mp=document.getElementById('mPuzzle');
+    const mf=document.getElementById('mFull');
+    if(mp&&mf){
+      mp.classList.remove('joined','fadeout');
+      mf.classList.remove('show');
+      mf.textContent=lv.fruit;
+      const wraps=mp.querySelectorAll('.mpz-wrap');
+      wraps.forEach((w,i)=>{
+        w.classList.remove('show');
+        w.innerHTML=makeFruitSVG(i, lv.fruit, lv.bg);
+      });
+      wraps.forEach((w,i)=>setTimeout(()=>w.classList.add('show'),90*i));
+      setTimeout(()=>{mp.classList.add('joined');Sound.merge();},600);
+      setTimeout(()=>{
+        mp.classList.add('fadeout');
+        mf.classList.add('show');
+        Sound.tone(1320,.22,'triangle',.16);
+        Speech.say(phrase); // speak the name right as the picture appears
+      },1100);
+    }
+    document.getElementById('mTitle').textContent=this.lv===LVS.length-1?`${em} CHAMPION!`:`${em} ${lv.name} COMPLETE!`;
+    document.getElementById('mStars').textContent=sh;
+    document.getElementById('mTime').textContent=this.fmt(s);
+    document.getElementById('mBonus').textContent=`+${bon}`;
+    document.getElementById('mAward').textContent=aw;
+    document.getElementById('mBtn').textContent=this.lv===LVS.length-1?'🔄 PLAY AGAIN':'NEXT LEVEL →';
+    document.getElementById('overlay').classList.add('on');
+    this.confetti();
+    Sound.fanfare(st===3);
+    const champ=this.lv===LVS.length-1;
+    const phrase=champ
+      ? `Champion! You rebuilt all ${LVS.length} fruits with ${this.stars} stars! Amazing work!`
+      : (st===3 ? `Level ${this.lv+1} complete! You rebuilt the ${lv.name.toLowerCase()} perfectly!`
+         : `Level ${this.lv+1} complete! You rebuilt the ${lv.name.toLowerCase()}!`);
+    // 3) The fruit name is spoken inside the reveal block above, in sync
+    //    with the full picture appearing
+    // 4) Then reveal the score details (stars, time, bonus, award)
+    setTimeout(()=>{if(mscore)mscore.classList.add('show');},1700);
+  },
+
+  next(){
+    document.getElementById('overlay').classList.remove('on');
+    this.totalS+=Math.floor((Date.now()-this.t0)/1000);
+    this.lv++;
+    if(this.lv>=LVS.length){this.lv=0;this.init();}else this.load();
+  },
+  complete(){
+    Sound.click();
+    if(this.locked.size===4)this.done();
+    else this.msg(`⏳ Lock ${4-this.locked.size} more piece(s)!`,'err');
+  },
+  reset(){Sound.click();clearInterval(this.tLv);clearInterval(this.tTot);this.load();},
+  hint(){
+    Sound.click();
+    if(this.hints<=0){this.msg('No hints left!','err');return;}
+    const names=['top-left','top-right','bottom-left','bottom-right'];
+    for(let s=0;s<4;s++){
+      const id='p'+s;
+      if(!this.locked.has(id)){
+        this.msg(`💡 The ${names[s]} piece → Slot ${s+1}`,'ok');
+        this.hints--;document.getElementById('hintN').textContent=this.hints;return;
+      }
+    }
+  },
+  updStats(){
+    document.getElementById('sLocked').textContent=`${this.locked.size}/4`;
+    document.getElementById('sStars').textContent=this.stars;
+    document.getElementById('sAwards').textContent=this.awards;
+    document.getElementById('sScore').textContent=this.score;
+  },
+  msg(t,tp){
+    const b=document.getElementById('msg');
+    b.textContent=t;b.className=tp;
+    clearTimeout(this._mt);
+    this._mt=setTimeout(()=>{b.textContent='';b.className='';},2200);
+  },
+  clrMsg(){const b=document.getElementById('msg');b.textContent='';b.className='';},
+
+  tab(name){
+    Sound.click();
+    ['play','map','stats'].forEach(n=>{
+      document.getElementById(`t-${n}`).classList.toggle('on',n===name);
+      document.getElementById(`pg${n.charAt(0).toUpperCase()+n.slice(1)}`).classList.toggle('on',n===name);
+    });
+    if(name==='map')this.mkMap();
+    if(name==='stats')this.mkStats();
+  },
+
+  toggleSound(){
+    Sound.on=!Sound.on;
+    const b=document.getElementById('sndBtn');
+    if(b){b.textContent=Sound.on?'🔊':'🔇';b.classList.toggle('off',!Sound.on);}
+    if(Sound.on){Sound.ensure();Sound.click();}
+    else if('speechSynthesis' in window)speechSynthesis.cancel();
+  },
+
+  mkMap(){
+    const dc=document.getElementById('mapDots');dc.innerHTML='';
+    for(let i=0;i<LVS.length;i++){
+      const d=document.createElement('div');
+      d.className='pdot'+(i<this.lv?' done':i===this.lv?' cur':'');
+      d.textContent=i+1;dc.appendChild(d);
+    }
+    const lc=document.getElementById('mapList');lc.innerHTML='';
+    LVS.forEach((lv,i)=>{
+      const r=this.results[i];
+      const ic=i<this.lv?'✅':i===this.lv?'▶️':'🔒';
+      const st=r?'⭐'.repeat(r.st)+'☆'.repeat(3-r.st):'— — —';
+      const c=document.createElement('div');c.className='lvlcard';
+      c.innerHTML=`<div class="lrank">${i+1}</div><div class="linfo"><div class="llbl">${ic} Lv ${i+1} · Target ${lv.b}s</div><div class="lval">${lv.fruit} ${lv.name}</div></div><div class="lstars">${st}</div>`;
+      lc.appendChild(c);
+    });
+  },
+
+  mkStats(){
+    const c=document.getElementById('statsList');c.innerHTML='';
+    [{i:'🎯',n:'Total Score',v:this.score},{i:'⭐',n:'Stars Earned',v:`${this.stars}/${LVS.length*3}`},{i:'🏆',n:'Perfect Awards',v:this.awards},{i:'📊',n:'Levels Done',v:`${this.lv}/${LVS.length}`},{i:'💡',n:'Hints Used',v:3-this.hints}
+    ].forEach(r=>{
+      const d=document.createElement('div');d.className='statcard';
+      d.innerHTML=`<div class="sico2">${r.i}</div><div class="sinfo"><div class="sn">${r.n}</div><div class="sv2">${r.v}</div></div>`;
+      c.appendChild(d);
+    });
+  },
+
+  confetti(){
+    const e=['🎉','⭐','🏆','🎊','✨','💎'];
+    for(let i=0;i<24;i++){
+      const el=document.createElement('div');el.className='cpiece';
+      el.textContent=e[i%e.length];
+      el.style.left=Math.random()*100+'vw';el.style.top='-2em';
+      document.body.appendChild(el);
+      const dur=(Math.random()*1.5+2)*1000;
+      el.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:`translateY(${50+Math.random()*40}vh) rotate(${Math.random()*360}deg)`,opacity:0}],{duration:dur,easing:'ease-in'});
+      setTimeout(()=>el.remove(),dur);
+    }
+  }
+};
+G.init();
+</script>
+</body>
+</html>
